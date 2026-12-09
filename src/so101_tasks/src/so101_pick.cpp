@@ -39,11 +39,14 @@ int main(int argc, char** argv)
   shape_msgs::msg::SolidPrimitive cyl;
   cyl.type = shape_msgs::msg::SolidPrimitive::CYLINDER;
   cyl.dimensions = {0.04, 0.02};   // {height, radius}
+  const double cx = 0.2;      // cylinder centre x (from the cloud)
+  const double cy = 0.0;      // cylinder centre y
+  const double cz = 0.02;     // cylinder centre z (half its height) 
 
   geometry_msgs::msg::Pose cyl_pose;
-  cyl_pose.position.x = 0.2;
-  cyl_pose.position.y = 0.0;
-  cyl_pose.position.z = 0.02;      // centre of the cylinder, base on z = 0
+  cyl_pose.position.x = cx;
+  cyl_pose.position.y = cy;
+  cyl_pose.position.z = cz;      // centre of the cylinder, base on z = 0
   cyl_pose.orientation.w = 1.0;
 
   cylinder.primitives.push_back(cyl);
@@ -131,9 +134,6 @@ int main(int argc, char** argv)
   task.add(std::move(grasps));
 
 
-
- 
-
   auto cartesian_planner = std::make_shared<mtc::solvers::CartesianPath>();
 
   auto approach = std::make_unique<mtc::stages::MoveRelative>("approach cylinder", cartesian_planner);
@@ -185,7 +185,7 @@ int main(int argc, char** argv)
 
   if (task.execute(*best) == moveit::core::MoveItErrorCode::SUCCESS) {
     RCLCPP_INFO(node->get_logger(), "execution succeeded");
-    
+
   } else {
     RCLCPP_ERROR(node->get_logger(), "execution failed");
   }
