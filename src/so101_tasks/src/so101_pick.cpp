@@ -43,7 +43,7 @@ int main(int argc, char** argv)
   geometry_msgs::msg::Pose cyl_pose;
   cyl_pose.position.x = 0.2;
   cyl_pose.position.y = 0.0;
-  cyl_pose.position.z = 0.002;      // centre of the cylinder, base on z = 0
+  cyl_pose.position.z = 0.02;      // centre of the cylinder, base on z = 0
   cyl_pose.orientation.w = 1.0;
 
   cylinder.primitives.push_back(cyl);
@@ -92,24 +92,43 @@ int main(int argc, char** argv)
   task.add(std::move(allow_contact));
 
 
-  auto grasp1 = std::make_unique<mtc::stages::MoveTo>("grasp 1", sampling_planer);
+  const double gx = 0.2003391352053227;   // from the cloud, as before
+  const double gy = 0.0;
+  const double gz = 0.04998427502723856;
 
-  geometry_msgs::msg::PoseStamped pose;
-  pose.header.frame_id = "base_link";
-  pose.pose.position.x = 0.2003391352053227;
-  pose.pose.position.y = 0.0;
-  pose.pose.position.z = 0.04998427502723856;
-  pose.pose.orientation.x = 7.07106781e-01;
-  pose.pose.orientation.y = 7.07106781e-01;
-  pose.pose.orientation.z = 0.0;
-  pose.pose.orientation.w = 0.0;
+  // one row per candidate, copied from the Python output (x, y, z, w)
+  const std::vector<std::array<double, 4>> grasp_quats = {
+    {1.0, 0.0, 0.0, 0.0},   // paste the 0 deg values here
+    {9.23879533e-01, 3.82683432e-01, 0.0, 0.0},   // paste the 45 deg values here
+    {7.07106781e-01,7.07106781e-01, 0.0, 0.0},   // paste the 90 deg values here
+    {3.82683432e-01, 9.23879533e-01, 0.0, 0.0}    // paste the 135 deg values here
+  };
 
+  auto grasps = std::make_unique<mtc::Alternatives>("grasp options");
 
-  grasp1 -> setIKFrame("gripper_frame_link");
-  grasp1 -> setGroup("arm");
-  grasp1 -> setGoal(pose);
-  // task.add(std::move(pre_grasp));
-  task.add(std::move(grasp1));
+  int i = 0;
+  for (const auto& q : grasp_quats)
+  {
+    auto stage = std::make_unique<mtc::stages::MoveTo>(
+        "grasp " + std::to_string(i++), sampling_planer);
+
+    geometry_msgs::msg::PoseStamped p;
+    p.header.frame_id = "base_link";
+    p.pose.position.x = gx;
+    p.pose.position.y = gy;
+    p.pose.position.z = gz;
+    p.pose.orientation.x = q[0];
+    p.pose.orientation.y = q[1];
+    p.pose.orientation.z = q[2];
+    p.pose.orientation.w = q[3];
+
+    stage->setGroup("arm");
+    stage->setIKFrame("gripper_frame_link");
+    stage->setGoal(p);
+    grasps->add(std::move(stage));
+  }
+
+  task.add(std::move(grasps));
 
 
 
@@ -125,7 +144,7 @@ int main(int argc, char** argv)
   direction.vector.z = -1.0;
 
   approach->setDirection(direction);
-  approach->setMinMaxDistance(0.02, 0.03);   // roughly 8 cm
+  approach->setMinMaxDistance(0.002, 0.003);   // roughly 8 cm
   task.add(std::move(approach));
 
   auto interpolation_planner = std::make_shared<mtc::solvers::JointInterpolationPlanner>();
@@ -150,11 +169,23 @@ int main(int argc, char** argv)
   to_home->setGoal("home");
   task.add(std::move(to_home));
 
+
   if (task.plan(5)) {
   RCLCPP_INFO(node->get_logger(), "plan found with %zu solutions", task.solutions().size());
+  size_t n = 0;
+  for (const auto& solution : task.solutions()) {
+    RCLCPP_INFO(node->get_logger(), "solution %zu: cost %.3f", n++, solution->cost());
+  }
 
-  if (task.execute(*task.solutions().front()) == moveit::core::MoveItErrorCode::SUCCESS) {
+
+  const mtc::SolutionBase* best = nullptr;
+  for (const auto& solution : task.solutions()) {
+    if (!best || solution->cost() < best->cost()) best = solution.get();
+  }
+
+  if (task.execute(*best) == moveit::core::MoveItErrorCode::SUCCESS) {
     RCLCPP_INFO(node->get_logger(), "execution succeeded");
+    
   } else {
     RCLCPP_ERROR(node->get_logger(), "execution failed");
   }
