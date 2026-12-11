@@ -1,6 +1,7 @@
 import numpy as np
 import open3d as o3d
 from scipy.spatial.transform import Rotation as R
+import json
 
 # Table plane at z = 0, cylinder radius 0.02 m, height 0.04 m, centred at (0.20, 0, 0)
 table = np.random.uniform([-0.1, -0.2, 0.0], [0.4, 0.2, 0.0], size=(5000, 3))
@@ -53,3 +54,21 @@ for deg in [0, 45, 90, 135]:
 
 for c in candidates:
     print(c)
+
+    '''(0.2003391352053227, -4.981014718769095e-05, 0.04998427502723856, array([1.000000e+00, 0.000000e+00, 0.000000e+00, 6.123234e-17]))
+(0.2003391352053227, -4.981014718769095e-05, 0.04998427502723856, array([9.23879533e-01, 3.82683432e-01, 2.34326020e-17, 5.65713056e-17]))
+(0.2003391352053227, -4.981014718769095e-05, 0.04998427502723856, array([7.07106781e-01, 7.07106781e-01, 4.32978028e-17, 4.32978028e-17]))
+(0.2003391352053227, -4.981014718769095e-05, 0.04998427502723856, array([3.82683432e-01, 9.23879533e-01, 5.65713056e-17, 2.34326020e-17]))
+'''
+
+
+
+
+pts = np.asarray(obj.points)
+data = {
+    "pc": pts.tolist(),
+    "pc_color": [[128, 128, 128]] * len(pts),
+}
+with open("cylinder.json", "w") as f:
+    json.dump(data, f)
+print("wrote cylinder.json with", len(pts), "points")
